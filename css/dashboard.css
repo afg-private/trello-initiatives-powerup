@@ -178,3 +178,13 @@ table.teams .num { width: 64px; }
   .share-col { width: auto; }
   table.teams .num:last-child { display: none; }
 }
+
+/* Trello's power-up.min.css styles tables (and follows Trello's dark mode): keep the report light and readable. */
+body.dash { color-scheme: light; }
+body.dash table, body.dash thead, body.dash tbody, body.dash tr, body.dash th, body.dash td {
+  background: transparent !important;
+  color: var(--ink);
+  border-color: var(--line);
+}
+body.dash table th { color: var(--ink-2); }
+body.dash table tr:hover td { background: var(--purple-tint) !important; }
