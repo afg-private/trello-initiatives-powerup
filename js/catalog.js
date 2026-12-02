@@ -78,6 +78,7 @@ async function render() {
     html += `<button class="link" id="toggle-closed">${showClosed ? 'Hide' : 'Show'} closed (${closedCount})</button>`;
   }
   if (manage) html += sizesForm();
+  html += `<button id="dashboard" class="wide">📊 Open the dashboard</button>`;
   html += `<p class="muted usage">${INI.assertFits(catalog)}/${INI.STORAGE_LIMIT} characters of Workspace storage used.</p>`;
 
   root.innerHTML = html;
@@ -94,6 +95,9 @@ root.addEventListener('click', async (e) => {
   const el = e.target.closest('button');
   if (!el) return;
   try {
+    if (el.id === 'dashboard') {
+      return t.modal({ title: 'Initiatives dashboard', url: './dashboard.html', fullscreen: true });
+    }
     if (el.id === 'add') { editingId = ''; return render(); }
     if (el.id === 'f-cancel') { editingId = null; return render(); }
     if (el.id === 'toggle-closed') { showClosed = !showClosed; return render(); }

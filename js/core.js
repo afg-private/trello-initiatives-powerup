@@ -122,7 +122,142 @@
   /** Weight of a card for reporting: its size, or M when the team didn't size it. */
   const weightOf = (catalog, link) => catalog.sizes[(link && link.s) || 'M'];
 
+  // ---------------------------------------------------------------------------------------------
+  // Cross-board report (dashboard). Input comes from the REST API, already reduced to plain objects.
+  // ---------------------------------------------------------------------------------------------
+
+  /**
+   * Reads one key of this Power-Up's shared pluginData, as returned by the REST API
+   * ([{ idPlugin, access, value: '{"key": ...}' }]). When pluginId is unknown, any Power-Up
+   * entry holding that key is accepted.
+   */
+  function readPluginValue(entries, key, pluginId) {
+    for (const e of Array.isArray(entries) ? entries : []) {
+      if (!e || (e.access && e.access !== 'shared')) continue;
+      if (pluginId && e.idPlugin !== pluginId) continue;
+      let value = e.value;
+      if (typeof value === 'string') {
+        try { value = JSON.parse(value); } catch (err) { continue; }
+      }
+      if (value && typeof value === 'object' && value[key] !== undefined) return value[key];
+    }
+    return undefined;
+  }
+
+  /** "done" | "doing" | "todo" for a card, from the board's list roles. */
+  const cardStatus = (team, idList) => (team && team.lists && team.lists[idList]) || 'todo';
+
+  /** Distinct periods of the catalog, newest first. */
+  const periodsOf = (catalog) =>
+    Array.from(new Set(catalog.items.map((i) => i.p).filter(Boolean))).sort().reverse();
+
+  const DAY = 24 * 60 * 60 * 1000;
+  const pct = (part, total) => (total > 0 ? Math.round((100 * part) / total) : 0);
+
+  /**
+   * Builds the dashboard numbers.
+   *   boards: [{ id, name, url, team: {name, lists}, cards: [{ id, name, url, idList, dateLastActivity, link }] }]
+   *   options: { mode: 'count' | 'weight', period: '' | '2026-Q4', includeClosed, now, staleDays }
+   * Boards are grouped into teams by team name, so a team with several boards shows once.
+   */
+  function buildReport(catalog, boards, options) {
+    const o = { mode: 'count', period: '', includeClosed: false, now: Date.now(), staleDays: 14, ...options };
+    const valueOf = (link) => (o.mode === 'weight' ? weightOf(catalog, link) : 1);
+    const selected = catalog.items.filter((i) => (o.includeClosed || i.a) && (!o.period || i.p === o.period));
+    const rows = new Map(selected.map((i) => [i.id, {
+      initiative: i, cards: 0, sized: 0, value: 0, done: 0, doing: 0, todo: 0, teams: new Map(), stale: [],
+    }]));
+    const known = new Set(catalog.items.map((i) => i.id));
+    let unknown = 0;
+    const notConfigured = [];
+
+    boards.forEach((b) => {
+      const team = normalizeTeam(b.team, b.name);
+      const teamKey = team.name.toLowerCase();
+      let linked = 0;
+      (b.cards || []).forEach((c) => {
+        const link = normalizeCardLink(c.link);
+        if (!link) return;
+        if (!known.has(link.i)) { unknown += 1; return; }
+        const row = rows.get(link.i);
+        if (!row) return; // filtered out (period / closed)
+        linked += 1;
+        const status = cardStatus(team, c.idList);
+        const v = valueOf(link);
+        row.cards += 1;
+        row.value += v;
+        row[status] += v;
+        if (link.s) row.sized += 1;
+        if (!row.teams.has(teamKey)) {
+          row.teams.set(teamKey, { name: team.name, boards: [], cards: 0, value: 0, done: 0, doing: 0, todo: 0 });
+        }
+        const tr = row.teams.get(teamKey);
+        if (!tr.boards.some((x) => x.id === b.id)) tr.boards.push({ id: b.id, name: b.name, url: b.url });
+        tr.cards += 1;
+        tr.value += v;
+        tr[status] += v;
+        const last = Date.parse(c.dateLastActivity);
+        if (status === 'doing' && last && o.now - last > o.staleDays * DAY) {
+          row.stale.push({ name: c.name, url: c.url, team: team.name, days: Math.floor((o.now - last) / DAY) });
+        }
+      });
+      if (linked && !Object.keys(team.lists).length) notConfigured.push(b.name);
+    });
+
+    const initiatives = Array.from(rows.values()).map((r) => ({
+      ...r,
+      donePct: pct(r.done, r.value),
+      doingPct: pct(r.doing, r.value),
+      sizedPct: pct(r.sized, r.cards),
+      stale: r.stale.sort((a, b) => b.days - a.days),
+      teams: Array.from(r.teams.values())
+        .map((tr) => ({ ...tr, share: pct(tr.value, r.value), donePct: pct(tr.done, tr.value) }))
+        .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name)),
+    }));
+
+    const teamNames = new Set();
+    initiatives.forEach((r) => r.teams.forEach((tr) => teamNames.add(tr.name.toLowerCase())));
+    const value = initiatives.reduce((n, r) => n + r.value, 0);
+    const done = initiatives.reduce((n, r) => n + r.done, 0);
+    return {
+      mode: o.mode,
+      initiatives,
+      totals: {
+        initiatives: initiatives.length,
+        cards: initiatives.reduce((n, r) => n + r.cards, 0),
+        teams: teamNames.size,
+        donePct: pct(done, value),
+        stale: initiatives.reduce((n, r) => n + r.stale.length, 0),
+      },
+      unknown,
+      notConfigured: notConfigured.sort(),
+    };
+  }
+
+  const csvCell = (v) => {
+    const s = String(v == null ? '' : v);
+    return /[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+
+  /** One row per initiative and team, plus an "All teams" row per initiative. */
+  function reportCsv(report) {
+    const unit = report.mode === 'weight' ? 'points' : 'cards';
+    const header = ['Initiative', 'Period', 'Priority', 'Owner', 'Status', 'Team', 'Cards',
+      `Done (${unit})`, `In progress (${unit})`, `Not started (${unit})`, '% done', '% of initiative'];
+    const lines = [header];
+    report.initiatives.forEach((r) => {
+      const i = r.initiative;
+      const base = [i.n, i.p, PRIORITIES[i.pr], i.o, i.a ? 'Active' : 'Closed'];
+      lines.push([...base, 'All teams', r.cards, r.done, r.doing, r.todo, r.donePct, 100]);
+      r.teams.forEach((tr) => {
+        lines.push([...base, tr.name, tr.cards, tr.done, tr.doing, tr.todo, tr.donePct, tr.share]);
+      });
+    });
+    return lines.map((l) => l.map(csvCell).join(',')).join('\r\n');
+  }
+
   return {
+    readPluginValue, cardStatus, periodsOf, buildReport, reportCsv,
     KEYS, STORAGE_LIMIT, COLORS, SIZES, PRIORITIES, LIST_ROLES, DEFAULT_WEIGHTS,
     normalizeInitiative, normalizeCatalog, sortInitiatives, upsertInitiative, setActive,
     assertFits, findInitiative, normalizeCardLink, normalizeTeam, badgeText, weightOf, newId, currentPeriod,

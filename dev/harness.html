@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Initiatives – local harness</title>
     <link rel="stylesheet" href="../css/styles.css" />
+    <link rel="stylesheet" href="../css/dashboard.css" />
     <style>
       /* Mimic a ~304px Trello popup */
       body { background: #f1f2f4; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #172b4d; }
@@ -22,10 +23,17 @@
     <script src="../js/config.js"></script>
     <script src="../js/core.js"></script>
     <script src="../js/store.js"></script>
+    <script src="../js/rest.js"></script>
     <script src="../js/ui.js"></script>
     <script>
       const page = new URLSearchParams(location.search).get('page') || 'card';
       document.getElementById('title').textContent = page;
+      if (page === 'dashboard') {
+        // The dashboard opens in a wide modal, not a 304px popup.
+        document.querySelector('.frame').style.cssText = 'width:auto;max-width:1000px;padding:0';
+        document.body.classList.add('dash');
+        window.INI_APP.APP_KEY = 'mock-key';
+      }
       const s = document.createElement('script');
       s.src = `../js/${page}.js`;
       document.body.appendChild(s);

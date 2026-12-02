@@ -11,12 +11,31 @@ what has priority and leadership can see which teams are moving each initiative 
 | **"Initiative" card button** | Pick the card's initiative and, optionally, its size (S / M / L). |
 | **Card front / back** | Colored badge `🎯 New checkout · M`. Closed initiatives show in gray. |
 | **Power-Up settings (per board)** | Team name for reports and which lists mean *In progress* and *Done*. |
+| **"Dashboard" board button** | Every open board of the Workspace in one view (see below). |
 
 The catalog is shared by **every board in the Workspace** (one list, no duplicated names per board).
 
+## Dashboard
+
+Opens full screen from the **Dashboard** board button (or "Open the dashboard" in the catalog). It reads every
+open board of the Workspace that the viewer can see, through the Trello REST API with a **read-only** token
+(each viewer authorizes once).
+
+- Filters: period (defaults to the current quarter), **Count / Weight**, include closed initiatives.
+- Totals: initiatives, cards linked, % done, teams involved, stale cards.
+- Per initiative: % done, a done / in progress / not started bar, % of cards sized (weight mode), and a
+  table of teams with their share of the initiative and their own % done. Boards with the same team name
+  are merged into one team.
+- Stale cards: in an *In progress* list with no activity for 14+ days, with links to the cards.
+- Warnings: boards whose lists are not mapped, links to deleted initiatives, boards that could not be read.
+- **Export CSV** for the executive committee: one row per initiative and team plus an "All teams" row.
+  If Trello blocks the download, the CSV text is shown to copy into a spreadsheet.
+
+Archived cards are not counted, so keep finished cards in a *Done* list until the period closes.
+
 ### Contribution: count or weight
 
-Reports (next phase) can use either:
+The dashboard can use either:
 
 - **Count** — number of cards linked to the initiative. Needs nothing extra from the teams.
 - **Weight** — S / M / L points (default 1 / 2 / 4, configurable in the catalog). Cards without a size
@@ -43,6 +62,8 @@ settings.html         board settings (team name, list roles)
 js/core.js            pure logic, tested in Node  →  node test/core.test.js
 js/store.js           Trello storage access
 js/client.js          Power-Up capabilities
+js/rest.js            read-only REST access for the dashboard
+dashboard.html        cross-board dashboard (modal)
 dev/harness.html      render the popups locally with a mocked Trello client (not deployed)
 ```
 
@@ -54,23 +75,28 @@ dev/harness.html      render the popups locally with a mocked Trello client (not
    - Iframe connector URL: `https://<user>.github.io/<repo>/index.html`
    - Icon: `https://<user>.github.io/<repo>/img/powerup-icon.png`
 3. Capabilities: `board-buttons`, `card-badges`, `card-buttons`, `card-detail-badges`, `show-settings`.
-4. On each team board: **Power-Ups → Custom → Initiatives → Add**, then open the Power-Up settings to set
+4. Dashboard only — in the Power-Up admin, generate an **API key**, add
+   `https://<user>.github.io` to its allowed origins, then in the GitHub repository:
+   - secret `TRELLO_API_KEY` = that key;
+   - variable `TRELLO_POWERUP_ID` = the Power-Up id (the 24 characters in its admin URL), so the dashboard
+     reads only this Power-Up's data.
+5. On each team board: **Power-Ups → Custom → Initiatives → Add**, then open the Power-Up settings to set
    the team name and the In progress / Done lists.
 
-The MVP needs no API key. The cross-board dashboard will (REST API to read every board of the Workspace);
-add it then as the `TRELLO_API_KEY` repository secret.
+Without the API key everything works except the dashboard, which then explains what is missing.
 
 ## Local preview
 
 ```bash
 python3 -m http.server 8090
 # http://localhost:8090/dev/harness.html?page=catalog   (role=admin | member | observer, add &noworkspace)
+# http://localhost:8090/dev/harness.html?page=dashboard (fake REST data; add &unauthorized for the first-run screen)
 ```
 
 ## Roadmap
 
-1. **MVP (this)** — catalog, card link + size, badges, board settings.
-2. **Dashboard** — every board in the Workspace: per initiative % done, cards in progress / done,
+1. **MVP** ✔ — catalog, card link + size, badges, board settings.
+2. **Dashboard** ✔ — every board in the Workspace: per initiative % done, cards in progress / done,
    teams involved and their share (count or weight), stale cards; CSV export for the executive committee.
 3. **History** — daily snapshot (GitHub Action + service token) for trends over the quarter and
    time-in-progress as an effort signal that needs no input from the teams.

@@ -1,9 +1,11 @@
 /* global TrelloPowerUp, INI, STORE */
 const ICON = new URL('./img/icon.svg', window.location.href).href;
-const { APP_KEY, APP_NAME } = window.INI_APP || {};
+const { APP_KEY, APP_NAME, APP_AUTHOR } = window.INI_APP || {};
 
 const openCardPopup = (t) => t.popup({ title: 'Initiative', url: './card.html', height: 420 });
 const openCatalog = (t) => t.popup({ title: 'Initiatives', url: './catalog.html', height: 520 });
+const DASH_ICON = new URL('./img/dashboard.svg', window.location.href).href;
+const openDashboard = (t) => t.modal({ title: 'Initiatives dashboard', url: './dashboard.html', fullscreen: true });
 
 /** The card's initiative (or null), resolved against the workspace catalog. */
 async function cardInitiative(t) {
@@ -44,9 +46,12 @@ TrelloPowerUp.initialize(
     'card-buttons': (t) =>
       STORE.canWrite(t, 'card') ? [{ icon: ICON, text: 'Initiative', callback: openCardPopup }] : [],
 
-    'board-buttons': () => [{ icon: { dark: ICON, light: ICON }, text: 'Initiatives', callback: openCatalog }],
+    'board-buttons': () => [
+      { icon: { dark: ICON, light: ICON }, text: 'Initiatives', callback: openCatalog },
+      { icon: { dark: DASH_ICON, light: DASH_ICON }, text: 'Dashboard', callback: openDashboard },
+    ],
 
     'show-settings': (t) => t.popup({ title: 'Initiatives – board settings', url: './settings.html', height: 520 }),
   },
-  keyMissing ? { appName: APP_NAME || 'Initiatives' } : { appKey: APP_KEY, appName: APP_NAME }
+  keyMissing ? { appName: APP_NAME || 'Initiatives' } : { appKey: APP_KEY, appName: APP_NAME, appAuthor: APP_AUTHOR }
 );
