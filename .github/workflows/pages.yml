@@ -44,7 +44,7 @@ jobs:
       - name: Collect site files
         run: |
           mkdir _site
-          cp -R index.html card.html catalog.html settings.html dashboard.html css js img _site/
+          cp -R index.html card.html catalog.html settings.html dashboard.html seed.html css js img _site/
 
       - uses: actions/configure-pages@v5
 
