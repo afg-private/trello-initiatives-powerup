@@ -75,35 +75,55 @@ function renderLoading() {
 
 // --- rendering -------------------------------------------------------------------------------
 
-function toolbar() {
+const PRIORITY_CLASS = { 1: 'high', 2: 'medium', 3: 'low' };
+const priorityPill = (pr) => `<span class="prio prio-${PRIORITY_CLASS[pr]}">${INI.PRIORITIES[pr]}</span>`;
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+function hero() {
   const { mode, period, includeClosed } = state.opts;
   const periods = INI.periodsOf(state.catalog);
-  return `<div class="dash-toolbar">
-    <h2>Initiatives</h2>
-    <label class="inline-field">Period
-      <select id="o-period">
-        <option value="">All periods</option>
-        ${periods.map((p) => `<option value="${esc(p)}" ${p === period ? 'selected' : ''}>${esc(p)}</option>`).join('')}
-      </select>
-    </label>
-    <div class="segmented compact" role="radiogroup" aria-label="Contribution by">
-      ${[['count', 'Count'], ['weight', 'Weight']].map(([v, l]) => `<label title="${v === 'count'
-        ? 'Each card counts 1'
-        : 'S / M / L points; unsized cards count as M'}"><input type="radio" name="o-mode" value="${v}" ${mode === v ? 'checked' : ''}/><span>${l}</span></label>`).join('')}
+  const read = state.loadedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return `<header class="hero">
+    <div class="hero-title">
+      <div class="eyebrow">Strategic initiatives</div>
+      <h1>${period ? esc(period) : 'All periods'} portfolio</h1>
+      <div class="hero-sub">${plural(state.boards.filter((b) => !b.error).length, 'board')} · updated ${read}</div>
     </div>
-    <label class="check"><input type="checkbox" id="o-closed" ${includeClosed ? 'checked' : ''}/> Closed</label>
-    <span class="spacer"></span>
-    <button id="refresh" class="small">Refresh</button>
-    <button id="csv" class="small mod-primary">Export CSV</button>
+    <div class="hero-controls">
+      <label class="hero-field"><span>Period</span>
+        <select id="o-period">
+          <option value="">All periods</option>
+          ${periods.map((p) => `<option value="${esc(p)}" ${p === period ? 'selected' : ''}>${esc(p)}</option>`).join('')}
+        </select>
+      </label>
+      <div class="hero-field"><span>Contribution</span>
+        <div class="toggle" role="radiogroup" aria-label="Contribution by">
+          ${[['count', 'Count'], ['weight', 'Weight']].map(([v, l]) => `<label title="${v === 'count'
+            ? 'Each card counts 1'
+            : 'S / M / L points; unsized cards count as M'}"><input type="radio" name="o-mode" value="${v}" ${mode === v ? 'checked' : ''}/><span>${l}</span></label>`).join('')}
+        </div>
+      </div>
+      <label class="hero-check"><input type="checkbox" id="o-closed" ${includeClosed ? 'checked' : ''}/> Include closed</label>
+      <div class="hero-actions">
+        <button id="refresh" class="btn-ghost">Refresh</button>
+        <button id="csv" class="btn-light">Export CSV</button>
+      </div>
+    </div>
+  </header>`;
+}
+
+function kpi(value, label, hint, extra, cls) {
+  return `<div class="kpi${cls ? ` ${cls}` : ''}">
+    <div class="kpi-label">${esc(label)}</div>
+    <div class="kpi-value">${value}</div>
+    ${extra || ''}
+    ${hint ? `<div class="kpi-hint">${hint}</div>` : ''}
   </div>`;
 }
 
-const tile = (value, label, hint) =>
-  `<div class="tile"><div class="tile-value">${value}</div><div class="tile-label">${esc(label)}</div>${hint ? `<div class="muted">${hint}</div>` : ''}</div>`;
-
-function bar(r) {
-  if (!r.value) return '<div class="bar empty"></div>';
-  return `<div class="bar" role="img" aria-label="${r.donePct}% done">
+function bar(r, thin) {
+  if (!r.value) return `<div class="bar${thin ? ' thin' : ''} empty"></div>`;
+  return `<div class="bar${thin ? ' thin' : ''}" role="img" aria-label="${r.donePct}% done">
     ${['done', 'doing', 'todo'].map((s) => (r[s] ? `<span class="seg seg-${s}" style="width:${(100 * r[s]) / r.value}%"
       title="${LABELS[s]}: ${fmt(r[s])} ${unit()}"></span>` : '')).join('')}
   </div>`;
@@ -111,8 +131,30 @@ function bar(r) {
 
 function legend(r) {
   return ['done', 'doing', 'todo']
-    .map((s) => `<span class="legend"><span class="swatch seg-${s}"></span>${fmt(r[s])} ${LABELS[s].toLowerCase()}</span>`)
+    .map((s) => `<span class="legend"><span class="swatch seg-${s}"></span><strong>${fmt(r[s])}</strong> ${LABELS[s].toLowerCase()}</span>`)
     .join('');
+}
+
+/** One line per initiative: the view the executive committee reads first. */
+function overview(report) {
+  if (!report.initiatives.length) return '';
+  return `<section class="panel">
+    <h2 class="panel-title">At a glance</h2>
+    <table class="overview">
+      <thead><tr><th>Initiative</th><th>Priority</th><th class="hide-sm">Owner</th><th class="hide-sm">Teams</th>
+        <th class="progress-col">Progress</th><th class="num">Done</th></tr></thead>
+      <tbody>${report.initiatives.map((r) => `<tr class="${r.initiative.a ? '' : 'closed'}">
+        <td><a href="#ini-${esc(r.initiative.id)}" class="ini-link">${UI.dot(r.initiative.c)}${esc(r.initiative.n)}</a>
+          ${r.initiative.a ? '' : '<span class="tag">Closed</span>'}${r.stale.length ? `<span class="tag tag-alert" title="Cards in progress with no activity for 14+ days">${r.stale.length} stale</span>` : ''}</td>
+        <td>${priorityPill(r.initiative.pr)}</td>
+        <td class="hide-sm">${esc(r.initiative.o) || '<span class="muted inline">—</span>'}</td>
+        <td class="hide-sm">${r.teams.length || '<span class="muted inline">—</span>'}</td>
+        <td class="progress-col">${r.cards ? bar(r, true) : '<span class="muted inline">No cards yet</span>'}</td>
+        <td class="num pct">${r.cards ? `${r.donePct}%` : '—'}</td>
+      </tr>`).join('')}</tbody>
+    </table>
+    <div class="legend-row">${['done', 'doing', 'todo'].map((k) => `<span class="legend"><span class="swatch seg-${k}"></span>${LABELS[k]}</span>`).join('')}</div>
+  </section>`;
 }
 
 function teamsTable(r) {
@@ -121,7 +163,7 @@ function teamsTable(r) {
     <thead><tr><th>Team</th><th class="share-col">Share of the initiative</th><th class="num">${unit() === 'points' ? 'Points' : 'Cards'}</th><th class="num">Done</th></tr></thead>
     <tbody>${r.teams.map((tr) => `<tr>
       <td><strong>${esc(tr.name)}</strong>
-        <span class="muted">${tr.boards.map((b) => `<a href="${esc(b.url)}" target="_blank" rel="noopener">${esc(b.name)}</a>`).join(', ')}</span></td>
+        <span class="boards">${tr.boards.map((b) => `<a href="${esc(b.url)}" target="_blank" rel="noopener">${esc(b.name)}</a>`).join(', ')}</span></td>
       <td class="share-col"><div class="share-wrap"><div class="share"><span style="width:${tr.share}%"></span></div><span class="share-pct">${tr.share}%</span></div></td>
       <td class="num">${fmt(tr.value)}</td>
       <td class="num">${tr.donePct}%</td>
@@ -131,7 +173,7 @@ function teamsTable(r) {
 
 function staleList(r) {
   if (!r.stale.length) return '';
-  return `<details class="stale"><summary>⚠ ${r.stale.length} card${r.stale.length > 1 ? 's' : ''} in progress with no activity for 14+ days</summary>
+  return `<details class="stale"><summary>${plural(r.stale.length, 'card')} in progress with no activity for 14+ days</summary>
     <ul>${r.stale.map((c) => `<li><a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.name)}</a>
       <span class="muted inline">· ${esc(c.team)} · ${c.days} days</span></li>`).join('')}</ul>
   </details>`;
@@ -140,16 +182,19 @@ function staleList(r) {
 function initiativeBlock(r) {
   const i = r.initiative;
   const sized = state.opts.mode === 'weight' && r.cards
-    ? `<span class="muted inline">· ${r.sized} of ${r.cards} cards sized${r.sized < r.cards ? ' (the rest count as M)' : ''}</span>`
+    ? ` · ${r.sized} of ${r.cards} cards sized${r.sized < r.cards ? ' (the rest count as M)' : ''}`
     : '';
-  return `<section class="ini-block${i.a ? '' : ' closed'}">
+  const meta = [i.p, i.o].filter(Boolean).map(esc).join(' · ');
+  return `<section class="ini-block prio-border-${PRIORITY_CLASS[i.pr]}${i.a ? '' : ' closed'}" id="ini-${esc(i.id)}">
     <div class="ini-head">
-      <div class="ini-title">${UI.dot(i.c)}<strong>${esc(i.n)}</strong>${i.a ? '' : ' <span class="pill">Closed</span>'}
-        <span class="muted">${UI.meta(i)}</span></div>
-      <div class="ini-pct"><span>${r.donePct}%</span><span class="muted">done</span></div>
+      <div class="ini-title">
+        <div class="ini-name">${UI.dot(i.c)}<span>${esc(i.n)}</span></div>
+        <div class="ini-meta">${priorityPill(i.pr)}${i.a ? '' : '<span class="tag">Closed</span>'}<span>${meta}</span></div>
+      </div>
+      <div class="ini-pct"><span class="big">${r.cards ? `${r.donePct}%` : '—'}</span><span class="kpi-hint">done</span></div>
     </div>
     ${r.cards
-      ? `${bar(r)}<div class="legend-row">${legend(r)} <span class="muted inline">${state.opts.mode === 'weight' ? 'in points · ' : ''}${r.cards} card${r.cards > 1 ? 's' : ''} · ${r.teams.length} team${r.teams.length > 1 ? 's' : ''}</span> ${sized}</div>
+      ? `${bar(r)}<div class="legend-row">${legend(r)}<span class="muted inline">${state.opts.mode === 'weight' ? 'in points · ' : ''}${plural(r.cards, 'card')} · ${plural(r.teams.length, 'team')}${sized}</span></div>
         ${teamsTable(r)}${staleList(r)}`
       : '<p class="muted">No cards linked yet.</p>'}
   </section>`;
@@ -166,33 +211,35 @@ function notes(report) {
     out.push(`${report.unknown} card${report.unknown > 1 ? 's point' : ' points'} to initiatives that were deleted from the catalog.`);
   }
   if (failed.length) out.push(`Could not read: ${failed.map((b) => esc(b.name)).join(', ')}.`);
-  return out.length ? UI.banner('yellow', out.join('<br>')) : '';
+  return out.length ? `<div class="notice">${out.join('<br>')}</div>` : '';
 }
 
 function render() {
   const report = INI.buildReport(state.catalog, state.boards, { ...state.opts, now: Date.now() });
   state.report = report;
   const tot = report.totals;
-  let html = toolbar();
-  html += `<div class="tiles">
-    ${tile(tot.initiatives, 'Initiatives')}
-    ${tile(tot.cards, 'Cards linked')}
-    ${tile(`${tot.donePct}%`, 'Done', state.opts.mode === 'weight' ? 'by points' : 'by cards')}
-    ${tile(tot.teams, 'Teams involved')}
-    ${tile(tot.stale, 'Stale cards', 'in progress, 14+ days idle')}
+  let html = hero();
+  html += '<main class="dash-body">';
+  html += `<div class="kpis">
+    ${kpi(`${tot.donePct}%`, 'Done', state.opts.mode === 'weight' ? 'weighted by S / M / L' : 'share of linked cards',
+      `<div class="kpi-bar"><span style="width:${tot.donePct}%"></span></div>`, 'kpi-main')}
+    ${kpi(tot.initiatives, 'Initiatives')}
+    ${kpi(tot.cards, 'Cards linked')}
+    ${kpi(tot.teams, 'Teams involved')}
+    ${kpi(tot.stale, 'Stale cards', 'in progress, 14+ days idle', '', tot.stale ? 'kpi-alert' : '')}
   </div>`;
   html += notes(report);
   if (state.showCsv) {
     html += `<div class="csv-box"><p class="muted">If the download did not start, copy the text below and paste it into a spreadsheet.</p>
       <textarea readonly id="csv-text">${esc(INI.reportCsv(report))}</textarea></div>`;
   }
+  html += overview(report);
   html += report.initiatives.length
-    ? report.initiatives.map(initiativeBlock).join('')
+    ? `<h2 class="section-heading">By initiative</h2>${report.initiatives.map(initiativeBlock).join('')}`
     : `<p class="muted dash-none">${state.catalog.items.length ? 'No initiatives for this filter.' : 'No initiatives yet. Create them from the Initiatives button on any board.'}</p>`;
-  const boardsRead = state.boards.filter((b) => !b.error).length;
-  html += `<p class="muted dash-foot">${boardsRead} board${boardsRead === 1 ? '' : 's'} read at
-    ${state.loadedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}. Only open cards on boards you can see are counted;
-    archived cards are left out.</p>`;
+  html += `<p class="dash-foot">Only open cards on boards you can see are counted; archived cards are left out.
+    Progress follows each board's list mapping (In progress / Done).</p>`;
+  html += '</main>';
   screen(html);
 }
 
