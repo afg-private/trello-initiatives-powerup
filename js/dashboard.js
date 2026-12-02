@@ -225,7 +225,10 @@ root.addEventListener('click', async (e) => {
   if (!el) return;
   try {
     if (el.id === 'authorize') {
+      // If the browser blocks Trello's window or the person closes it, authorize() may never settle:
+      // keep the button usable instead of leaving it disabled forever.
       el.disabled = true;
+      setTimeout(() => { el.disabled = false; }, 3000);
       try { await REST.authorize(t); } catch (err) { console.warn('Authorization cancelled', err); }
       return start();
     }
