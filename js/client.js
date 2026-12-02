@@ -49,8 +49,6 @@ TrelloPowerUp.initialize(
     'board-buttons': () => [
       { icon: { dark: ICON, light: ICON }, text: 'Initiatives', callback: openCatalog },
       { icon: { dark: DASH_ICON, light: DASH_ICON }, text: 'Dashboard', callback: openDashboard },
-      // TEMPORARY: demo data loader, remove after seeding the demo boards.
-      { icon: { dark: ICON, light: ICON }, text: 'Demo data', callback: (t) => t.popup({ title: 'Demo data', url: './seed.html', height: 220 }) },
     ],
 
     'show-settings': (t) => t.popup({ title: 'Initiatives – board settings', url: './settings.html', height: 520 }),
