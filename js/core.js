@@ -113,12 +113,18 @@
     return `🎯 ${initiative.n}${link && link.s ? ` · ${link.s}` : ''}${initiative.a ? '' : ' (closed)'}`;
   }
 
+  /** Period of a date as "YYYY-Qn", used as the default for new initiatives. */
+  const currentPeriod = (date) => {
+    const d = date || new Date();
+    return `${d.getFullYear()}-Q${Math.floor(d.getMonth() / 3) + 1}`;
+  };
+
   /** Weight of a card for reporting: its size, or M when the team didn't size it. */
   const weightOf = (catalog, link) => catalog.sizes[(link && link.s) || 'M'];
 
   return {
     KEYS, STORAGE_LIMIT, COLORS, SIZES, PRIORITIES, LIST_ROLES, DEFAULT_WEIGHTS,
     normalizeInitiative, normalizeCatalog, sortInitiatives, upsertInitiative, setActive,
-    assertFits, findInitiative, normalizeCardLink, normalizeTeam, badgeText, weightOf, newId,
+    assertFits, findInitiative, normalizeCardLink, normalizeTeam, badgeText, weightOf, newId, currentPeriod,
   };
 });

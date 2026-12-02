@@ -83,4 +83,10 @@ test('badge text and weights', () => {
   assert.strictEqual(INI.weightOf(c, { i: 'a', s: null }), 3); // unsized counts as M
 });
 
+test('current period is the calendar quarter', () => {
+  assert.strictEqual(INI.currentPeriod(new Date(2026, 0, 15)), '2026-Q1');
+  assert.strictEqual(INI.currentPeriod(new Date(2026, 5, 30)), '2026-Q2');
+  assert.strictEqual(INI.currentPeriod(new Date(2026, 11, 2)), '2026-Q4');
+});
+
 console.log(`\nall ${passed} tests passed`);

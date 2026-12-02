@@ -24,12 +24,12 @@ function row(i, manage) {
 }
 
 function form(i) {
-  i = i || { n: '', p: '', pr: 2, c: 'blue', o: '' };
+  i = i || { n: '', p: INI.currentPeriod(), pr: 2, c: 'blue', o: '' };
   return `<div class="form-card">
     <div class="section-title">${editingId ? 'Edit initiative' : 'New initiative'}</div>
     <label>Name<input id="f-n" maxlength="60" value="${UI.esc(i.n)}" placeholder="e.g. New checkout" /></label>
     <div class="two-cols">
-      <label>Period<input id="f-p" maxlength="12" value="${UI.esc(i.p)}" placeholder="2026-Q1" /></label>
+      <label>Period<input id="f-p" maxlength="12" value="${UI.esc(i.p)}" placeholder="${INI.currentPeriod()}" /></label>
       <label>Priority<select id="f-pr">${[1, 2, 3]
         .map((p) => `<option value="${p}" ${i.pr === p ? 'selected' : ''}>${INI.PRIORITIES[p]}</option>`).join('')}</select></label>
     </div>

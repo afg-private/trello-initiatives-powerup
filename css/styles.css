@@ -54,8 +54,9 @@ button.link:hover { text-decoration: underline; background: none; }
 .form-card label, .sizes label { display: block; font-weight: 600; font-size: 12px; margin: 0 0 8px; }
 .form-card input, .form-card select { width: 100%; margin: 4px 0 0; box-sizing: border-box; }
 .field-label.small { font-size: 12px; font-weight: 600; margin-bottom: 4px; }
-.two-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.two-cols.three { grid-template-columns: repeat(3, 1fr); }
+.two-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.two-cols > * { min-width: 0; }
+.two-cols.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .colors { display: flex; flex-wrap: wrap; gap: 6px; }
 .colors label { margin: 0; cursor: pointer; }
 .colors input { position: absolute; opacity: 0; pointer-events: none; }
