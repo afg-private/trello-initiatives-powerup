@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="512" height="512">
+  <title>Initiatives</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8F7EE7"/>
+      <stop offset="1" stop-color="#6E5DC6"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="56" fill="url(#bg)"/>
+  <!-- three cards from different boards -->
+  <rect x="34" y="150" width="60" height="22" rx="6" fill="#FFFFFF" opacity="0.9"/>
+  <rect x="98" y="182" width="60" height="22" rx="6" fill="#FFFFFF" opacity="0.9"/>
+  <rect x="162" y="150" width="60" height="22" rx="6" fill="#FFFFFF" opacity="0.9"/>
+  <!-- target -->
+  <circle cx="128" cy="92" r="52" fill="#FFFFFF"/>
+  <circle cx="128" cy="92" r="34" fill="#6E5DC6"/>
+  <circle cx="128" cy="92" r="16" fill="#FFFFFF"/>
+  <circle cx="128" cy="92" r="6" fill="#F5CD47"/>
+  <!-- links from cards to the target -->
+  <path d="M64 150 L104 132 M128 182 L128 144 M192 150 L152 132" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" stroke-dasharray="2 9"/>
+</svg>
